@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Sensor Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #333;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        .cards-container {
+            display: flex;
+            gap: 30px;
+            max-width: 600px;
+            width: 100%;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            min-width: 200px;
+            flex: 1;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.15);
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #2196F3, #21CBF3);
+        }
+        .icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            opacity: 0.8;
+        }
+        .temp .icon { color: #ff9800; }
+        .humidity .icon { color: #2196F3; }
+        .value {
+            font-size: 3.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .unit {
+            font-size: 1.2rem;
+            color: #666;
+            font-weight: 500;
+        }
+        .label {
+            font-size: 1.1rem;
+            color: #888;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .no-data {
+            background: white;
+            border-radius: 20px;
+            padding: 60px 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            color: #999;
+            font-size: 1.3rem;
+        }
+        .loading {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #2196F3;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .refresh-btn {
+            background: white;
+            border: 2px solid #2196F3;
+            color: #2196F3;
+            padding: 12px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+        .refresh-btn:hover {
+            background: #2196F3;
+            color: white;
+        }
+        @media (max-width: 768px) {
+            .cards-container {
+                flex-direction: column;
+                gap: 20px;
+            }
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>ESP32 Sensor Dashboard</h1>
+        <div class="loading" id="loading"></div>
+    </div>
+    
+    <div id="cardsContainer" class="cards-container">
+        <!-- Cards will be populated by JS -->
+    </div>
+    
+    <button class="refresh-btn" onclick="fetchData()">Refresh</button>
+
+    <script>
+        async function fetchData() {
+            const loading = document.getElementById('loading');
+            const container = document.getElementById('cardsContainer');
+            
+            loading.style.display = 'inline-block';
+            container.innerHTML = '';
+            
+            try {
+                const response = await fetch('/esp32/view.php');
+                const text = await response.text();
+                
+                loading.style.display = 'none';
+                
+                if (text.includes('No records found')) {
+                    container.innerHTML = '<div class="no-data">No data available</div>';
+                    return;
+                }
+                
+                // Parse the text output (multi-line, latest is first)
+                const lines = text.split('<br>').filter(line => line.trim());
+                if (lines.length === 0) {
+                    container.innerHTML = '<div class="no-data">No data available</div>';
+                    return;
+                }
+                
+                // Extract from latest (first) line: "ID: 1 | Temperature: 23.5 | Humidity: 60.2 | Date: 2024-01-01 12:00:00"
+                const latestLine = lines[0].trim();
+                const tempMatch = latestLine.match(/Temperature:\s*([\d.]+)/);
+                const humMatch = latestLine.match(/Humidity:\s*([\d.]+)/);
+                
+                const temp = tempMatch ? parseFloat(tempMatch[1]).toFixed(1) : 'N/A';
+                const hum = humMatch ? parseFloat(humMatch[1]).toFixed(1) : 'N/A';
+                
+                container.innerHTML = `
+                    <div class="card temp">
+                        <div class="icon">🌡️</div>
+                        <div class="value">${temp}</div>
+                        <div class="unit">°C</div>
+                        <div class="label">Temperature</div>
+                    </div>
+                    <div class="card humidity">
+                        <div class="icon">💧</div>
+                        <div class="value">${hum}</div>
+                        <div class="unit">%</div>
+                        <div class="label">Humidity</div>
+                    </div>
+                `;
+                
+            } catch (error) {
+                loading.style.display = 'none';
+                container.innerHTML = '<div class="no-data">Error loading data</div>';
+                console.error('Fetch error:', error);
+            }
+        }
+        
+        // Auto-refresh every 10 seconds
+        setInterval(fetchData, 10000);
+        
+        // Load on page load
+        window.addEventListener('load', fetchData);
+    </script>
+</body>
+</html>
