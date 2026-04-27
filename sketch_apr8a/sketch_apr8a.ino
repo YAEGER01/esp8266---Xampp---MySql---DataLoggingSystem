@@ -2,9 +2,9 @@
 #include <ESP8266HTTPClient.h>
 #include <WiFiClient.h>
 
-const char* ssid = "#GigaSmartWiFi";  
-const char* password = "no-passwor";  
-const char* serverName = "http://10.115.252.16/esp32/insert.php";  
+const char* ssid = "ssid";  
+const char* password = "password";  
+const char* serverName = "http://IP/esp32/insert.php";  
 
 void setup() {  
   Serial.begin(115200);  
